@@ -40,6 +40,9 @@ private const val KEPT = 10
 /** Lasting grants held before the ones no longer in Recent are let go: under Android's oldest cap (128). */
 private const val GRANTS_PRUNE_AT = 100
 
+/** Firma, the app and site for asking other people to sign (same publisher). */
+const val FIRMA = "https://sign.jurisgames.com/"
+
 class MainActivity : ComponentActivity(), Host {
     override val appFiles: File get() = filesDir
 
@@ -199,6 +202,18 @@ class MainActivity : ComponentActivity(), Host {
         val out = outUri(file) ?: return
         val view = Intent(Intent.ACTION_VIEW).setDataAndType(out, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         runCatching { startActivity(Intent.createChooser(view, tr("Open in another app"))) }
+    }
+
+    /** The Firma hand-off: the PDF goes straight to the Firma app; without it, the Firma site opens (it cannot take the file). */
+    override fun askToSign(file: Picked, done: (String?) -> Unit) {
+        val out = outUri(file)
+        if (out != null) {
+            val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, out)
+                .setPackage("com.jurisgames.firma").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try { startActivity(send); return done(null) } catch (_: android.content.ActivityNotFoundException) {} catch (_: SecurityException) {}
+        }
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FIRMA))) }
+        done(tr("Firma opened in your browser. Choose {file} there.").replace("{file}", file.name))
     }
 
     override val canPrint: Boolean get() = true

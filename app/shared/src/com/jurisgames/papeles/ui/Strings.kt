@@ -144,6 +144,8 @@ val ES: Map<String, String> = mapOf(
     "Light pages" to "Páginas claras",
     "Print" to "Imprimir",
     "Open in another app" to "Abrir en otra app",
+    "Ask someone to sign" to "Pedir que alguien firme",
+    "Firma opened in your browser. Choose {file} there." to "Firma se abrió en tu navegador. Elige {file} allí.",
     "Choose the PDFs to join, in order." to "Elegí los PDFs que querés unir, en orden.",
     "Add at least one more PDF to join." to "Agregá al menos un PDF más para unirlos.",
     "Leave without saving?" to "¿Salir sin guardar?", "What you did here hasn't been saved yet, and it will be lost." to "Lo que hiciste acá todavía no se guardó y se va a perder.",

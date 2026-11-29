@@ -134,6 +134,8 @@ class FakeHost : Host {
     override val canPrint = true
     override fun print(file: Picked) { printed += file.name }
     override fun openWith(file: Picked) { openedWith += file.name }
+    val askedToSign = mutableListOf<String>()
+    override fun askToSign(file: Picked, done: (String?) -> Unit) { askedToSign += file.name; done("Firma opened in your browser. Choose ${file.name} there.") }
     override fun image(p: Picture): ImageBitmap = skiaImage(p)
 }
 
@@ -659,6 +661,20 @@ class AppFlowTest {
         onNodeWithTag("more").performClick()
         onNodeWithTag("openWith").performClick()
         assertEquals(listOf("lease.pdf"), host.openedWith)
+    }
+
+    /** Firma hand-off guard: More has Ask someone to sign; the open PDF goes to the host and its note is shown */
+    @Test
+    fun the_open_pdf_goes_to_firma_to_be_signed() = runComposeUiTest {
+        val host = FakeHost()
+        setContent { AppTheme(DarkMode.Light) { PapelesApp(host) {} } }
+        host.pdfs += listOf(host.file("lease.pdf", textPdf("page one")))
+        onNodeWithTag("open").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("page-1")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("more").performClick()
+        onNodeWithTag("askSign").performClick()
+        assertEquals(listOf("lease.pdf"), host.askedToSign) // pinned: the one open file
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(androidx.compose.ui.test.hasText("Choose lease.pdf there", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** U-P30 guard: More has Dark pages, and the choice holds for the next PDF (pages were always bright white) */

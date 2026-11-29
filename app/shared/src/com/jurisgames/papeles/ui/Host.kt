@@ -46,5 +46,11 @@ interface Host {
     /** U-P8: the PDF in another app the person picks (Android "Open with"; desktop: the system's PDF app). */
     fun openWith(file: Picked) = share(file)
 
+    /**
+     * Ask someone else to sign this PDF: hands it to Firma (Android: the Firma app if installed, else the Firma site;
+     * desktop: the Firma site in the browser, where the person picks the file). Calls back with what to tell them, or null.
+     */
+    fun askToSign(file: Picked, done: (String?) -> Unit) = done(null)
+
     fun image(p: Picture): ImageBitmap
 }

@@ -111,6 +111,13 @@ class DesktopHost(private val owner: () -> Frame?) : Host {
         runCatching { java.awt.Desktop.getDesktop().open(File(file.key)) }
     }
 
+    /** The Firma hand-off: the site opens in the browser and the file's folder with it selected, to pick it there. */
+    override fun askToSign(file: Picked, done: (String?) -> Unit) {
+        runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://sign.jurisgames.com/")) }
+        runCatching { File(file.key).takeIf { it.isFile }?.let { if (System.getProperty("os.name").startsWith("Windows")) ProcessBuilder("explorer.exe", "/select,", it.absolutePath).start() } }
+        done(com.jurisgames.papeles.ui.tr("Firma opened in your browser. Choose {file} there.").replace("{file}", file.name))
+    }
+
     override val canPrint: Boolean
         get() = runCatching { java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.PRINT) }.getOrDefault(false)
 

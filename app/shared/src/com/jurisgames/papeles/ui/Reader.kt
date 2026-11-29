@@ -158,6 +158,10 @@ fun Reader(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit, editPages
                         modifier = Modifier.testTag("printDoc"))
                     DropdownMenuItem(text = { Text(tr("Open in another app")) }, onClick = { more = false; host.openWith(Picked(doc.name, doc.key) { doc.bytes }) },
                         modifier = Modifier.testTag("openWith"))
+                    // the Firma hand-off: other people sign the PDF on their phones (Papeles signs only for you)
+                    DropdownMenuItem(text = { Text(tr("Ask someone to sign")) },
+                        onClick = { more = false; host.askToSign(Picked(doc.name, doc.key) { doc.bytes }) { note -> note?.let { worker.say(it) } } },
+                        modifier = Modifier.testTag("askSign"))
                 }
             }
         }
