@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -921,8 +922,16 @@ class AppFlowTest {
         onNodeWithTag("scanPhoto").assertExists()
         onNodeWithTag("removeScan").performClick()
         onNodeWithTag("scanPage-2").assertDoesNotExist()
-        onNodeWithText("Undo").performClick()
+        onNodeWithTag("undoRemove").performClick()
         onNodeWithTag("scanPage-2").assertExists()
+        onNodeWithTag("removedLine").assertDoesNotExist()
+        // APP-RULE 265: after Remove, no snackbar sits over "Save as PDF": the next tap saves, and the Undo line goes
+        onNodeWithTag("removeScan").performClick()
+        onNodeWithTag("removedLine").assertExists()
+        onAllNodes(hasText("Page removed")).assertCountEquals(1) // pinned: the line only, no snackbar copy
+        onNodeWithTag("make").performClick()
+        waitUntil(timeoutMillis = 15_000) { host.saved.isNotEmpty() }
+        onNodeWithTag("removedLine").assertDoesNotExist()
     }
 
     /** U-P21 guard: the reader answers the computer's keys: Ctrl+F opens search, Page Down turns the page */

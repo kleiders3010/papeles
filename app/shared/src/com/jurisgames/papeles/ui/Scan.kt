@@ -46,7 +46,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jurisgames.papeles.core.Paper
@@ -84,6 +86,8 @@ fun ScanScreen(host: Host, worker: Worker, back: () -> Unit) {
     var at by remember { mutableStateOf(0) }
     var paper by remember { mutableStateOf(Paper.A4) }
     var saved by remember { mutableStateOf<Picked?>(null) }
+    // the page just removed, for its Undo line (APP-RULE 265: on the screen, not a snackbar over "Save as PDF")
+    var removed by remember { mutableStateOf<Pair<Int, ScanItem>?>(null) }
     // U-P17: the cleaned page instead of the photo with its corners (the look was blind until the PDF was saved)
     var showResult by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -99,6 +103,7 @@ fun ScanScreen(host: Host, worker: Worker, back: () -> Unit) {
         }) { made ->
             items.addAll(made)
             at = items.size - made.size
+            removed = null
             saved = null
         }
     }
@@ -107,6 +112,7 @@ fun ScanScreen(host: Host, worker: Worker, back: () -> Unit) {
     LaunchedEffect(Unit) { add(host.waitingPhotos()) }
 
     fun save() {
+        removed = null
         val list = items.map { Triple(it.photo, it.corners.map { c -> PhotoPoint(c.x, c.y) }, it.look) }
         val p = paper
         worker.run({ picturesToPdf(list.map { (b, c, l) -> scanPage(b, c, l) }, p) }, tr("Making the PDF…")) { bytes ->
@@ -156,13 +162,13 @@ fun ScanScreen(host: Host, worker: Worker, back: () -> Unit) {
                 TextButton(onClick = { cur.whole() }, modifier = Modifier.testTag("wholePhoto")) { Text(tr("Whole photo")) }
             }
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { // U-P4: wraps on a small phone or a long language instead of breaking words letter by letter
-                TextButton(onClick = { items.add(at - 1, items.removeAt(at)); at--; saved = null }, enabled = at > 0, modifier = Modifier.testTag("earlier")) { Text(tr("Move up")) }
-                TextButton(onClick = { items.add(at + 1, items.removeAt(at)); at++; saved = null }, enabled = at < items.size - 1, modifier = Modifier.testTag("later")) { Text(tr("Move down")) }
+                TextButton(onClick = { items.add(at - 1, items.removeAt(at)); at--; saved = null; removed = null }, enabled = at > 0, modifier = Modifier.testTag("earlier")) { Text(tr("Move up")) }
+                TextButton(onClick = { items.add(at + 1, items.removeAt(at)); at++; saved = null; removed = null }, enabled = at < items.size - 1, modifier = Modifier.testTag("later")) { Text(tr("Move down")) }
                 TextButton(onClick = {
                     val where = at
                     val gone = items.removeAt(where); at = at.coerceAtMost(items.size - 1).coerceAtLeast(0); saved = null
-                    // U-P17: Remove can be undone
-                    worker.say(tr("Page removed"), tr("Undo")) { items.add(where.coerceAtMost(items.size), gone); at = where.coerceAtMost(items.size - 1); saved = null }
+                    // U-P17: Remove can be undone (the line above the page size, until the next change)
+                    removed = where to gone
                 }, modifier = Modifier.testTag("removeScan")) { Text(tr("Remove")) }
             }
             LazyRow(Modifier.fillMaxWidth().height(72.dp).testTag("scanPages"), horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -174,6 +180,15 @@ fun ScanScreen(host: Host, worker: Worker, back: () -> Unit) {
                         Image(it.preview, null, Modifier.fillMaxSize())
                     }
                 }
+            }
+        }
+        removed?.let { (where, gone) ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("removedLine"),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Page removed"), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = {
+                    items.add(where.coerceAtMost(items.size), gone); at = where.coerceAtMost(items.size - 1); saved = null; removed = null
+                }, modifier = Modifier.testTag("undoRemove")) { Text(tr("Undo")) }
             }
         }
         // U-P17: one row of chips (three radio rows took room from the photo)
