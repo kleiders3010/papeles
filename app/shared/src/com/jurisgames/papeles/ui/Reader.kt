@@ -124,6 +124,7 @@ fun Reader(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit, editPages
                 KeyCommand.PrevPage -> list.animateScrollToItem((list.firstVisibleItemIndex - 1).coerceAtLeast(0))
                 KeyCommand.ZoomIn -> zoomBy(true)
                 KeyCommand.ZoomOut -> zoomBy(false)
+                KeyCommand.Save -> {} // the reader has nothing to save (its tools do)
             }
         }
     }

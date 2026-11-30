@@ -173,6 +173,15 @@ fun main(args: Array<String>) {
                 val K = androidx.compose.ui.input.key.Key
                 when {
                     ctrl && e.key == K.O -> { host.pickPdfs(false) { it.firstOrNull()?.let { p -> incoming = p } }; true }
+                    // APP-RULES 291 (Cambia U-C12 sweep): files copied in Explorer paste in like a drop; Ctrl+S saves the result
+                    ctrl && e.key == K.V -> {
+                        val files = runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.getData(java.awt.datatransfer.DataFlavor.javaFileListFlavor) as List<*> }
+                            .getOrDefault(emptyList<Any>()).filterIsInstance<File>()
+                        val (pdf, pics) = routeFiles(files)
+                        if (pdf != null) incoming = pdf else if (pics.isNotEmpty()) pictures = pics
+                        pdf != null || pics.isNotEmpty()
+                    }
+                    ctrl && e.key == K.S -> com.jurisgames.papeles.ui.Keys.commands.tryEmit(com.jurisgames.papeles.ui.KeyCommand.Save)
                     // U-P21: the reader's keys
                     ctrl && e.key == K.F -> com.jurisgames.papeles.ui.Keys.commands.tryEmit(com.jurisgames.papeles.ui.KeyCommand.Find)
                     ctrl && (e.key == K.Equals || e.key == K.Plus || e.key == K.NumPadAdd) -> com.jurisgames.papeles.ui.Keys.commands.tryEmit(com.jurisgames.papeles.ui.KeyCommand.ZoomIn)

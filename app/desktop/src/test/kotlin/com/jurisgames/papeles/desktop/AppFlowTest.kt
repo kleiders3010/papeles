@@ -631,6 +631,20 @@ class AppFlowTest {
         onNodeWithText("1. photo.png").assertExists()
     }
 
+    /** APP-RULES 291: Ctrl+S (a Save key command from the window) saves the screen's result, once. */
+    @Test
+    fun ctrl_s_saves_the_result() = runComposeUiTest {
+        val host = FakeHost()
+        setContent { AppTheme(DarkMode.Light) { PapelesApp(host, pictures = listOf(host.file("a.png", png(300, 200)))) {} } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("file-0")).fetchSemanticsNodes().isNotEmpty() }
+        runOnIdle { com.jurisgames.papeles.ui.Keys.commands.tryEmit(com.jurisgames.papeles.ui.KeyCommand.Save) }
+        waitUntil(timeoutMillis = 10_000) { host.saved.isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("make") and hasText("Saved")).fetchSemanticsNodes().isNotEmpty() }
+        runOnIdle { com.jurisgames.papeles.ui.Keys.commands.tryEmit(com.jurisgames.papeles.ui.KeyCommand.Save) }
+        waitForIdle()
+        assertEquals(1, host.saved.size, "a second Ctrl+S on a saved result makes no copy") // pinned: APP-RULES 289 + 291
+    }
+
     /** APP-RULES 289/290: rows show the picture and name it for TalkBack; after Save the button says "Saved" until the order changes. */
     @Test
     fun saved_waits_for_a_change_and_rows_show_the_pictures() = runComposeUiTest {

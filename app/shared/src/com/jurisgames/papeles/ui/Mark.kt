@@ -283,6 +283,7 @@ fun MarkScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
                 modifier = Modifier.testTag("markZoomIn")) { androidx.compose.material3.Icon(Ic.ZoomIn, tr("Zoom in")) }
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SaveKey(marks.isNotEmpty() && !worker.busy) { save() } // APP-RULES 291: Ctrl+S
             Button(onClick = { save() }, enabled = marks.isNotEmpty() && !worker.busy, modifier = Modifier.testTag("make")) {
                 Text(tr("Save marked copy"))
             }

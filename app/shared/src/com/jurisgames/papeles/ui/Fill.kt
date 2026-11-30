@@ -129,6 +129,7 @@ fun FillScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
         }
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             val n = changed().size
+            SaveKey(n > 0 && !worker.busy) { if (signed) warn = true else save() } // APP-RULES 291: Ctrl+S
             Button(onClick = { if (signed) warn = true else save() }, enabled = n > 0 && !worker.busy, modifier = Modifier.testTag("make")) {
                 Text(tr("Save filled copy"))
             }

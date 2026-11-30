@@ -73,7 +73,7 @@ fun nameWith(name: String, words: String): String {
 val LocalOpen = androidx.compose.runtime.staticCompositionLocalOf<((Picked) -> Unit)?> { null }
 
 /** U-P21: keyboard commands a computer's window passes to the screen on show (the reader listens). */
-enum class KeyCommand { Find, NextPage, PrevPage, ZoomIn, ZoomOut }
+enum class KeyCommand { Find, NextPage, PrevPage, ZoomIn, ZoomOut, Save }
 object Keys { val commands = kotlinx.coroutines.flow.MutableSharedFlow<KeyCommand>(extraBufferCapacity = 8) }
 
 /** U-P27: whether the screen on show holds work not saved yet (set by guardBack), so a file arriving asks first. */
@@ -174,6 +174,7 @@ fun JoinScreen(host: Host, worker: Worker, back: () -> Unit) {
         }
         SavedRow(host, saved)
     }
+    SaveKey(files.size >= 2 && saved == null && !worker.busy) { make() }
 }
 
 @Composable
@@ -184,6 +185,14 @@ fun PicturesScreen(host: Host, worker: Worker, back: () -> Unit, start: List<Pic
     var paper by remember { mutableStateOf(Paper.A4) }
     var saved by remember { mutableStateOf<Picked?>(null) }
     LaunchedEffect(files.toList(), paper) { saved = null } // APP-RULES 289: a changed list or paper can be saved again
+    fun make() {
+        val list = files.toList()
+        val p = paper
+        worker.run({ picturesToPdf(list.map { it.read() }, p) }, tr("Making the PDF…")) { bytes ->
+            host.save(list.first().name.substringBeforeLast('.') + ".pdf", bytes) { saved = it }
+        }
+    }
+    SaveKey(files.isNotEmpty() && saved == null && !worker.busy) { make() }
     Column(Modifier.fillMaxSize()) {
         TopRow(tr("Pictures to PDF"), back)
         if (files.isEmpty()) Hint(tr("Choose the pictures, one per page."))
@@ -192,13 +201,7 @@ fun PicturesScreen(host: Host, worker: Worker, back: () -> Unit, start: List<Pic
         Choice(listOf(Triple(Paper.A4, tr("A4"), ""), Triple(Paper.LETTER, tr("Letter"), ""), Triple(Paper.FIT, tr("Same as the picture"), "")), paper, "paper") { paper = it }
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { host.pickPictures { files.addAll(it); saved = null } }, modifier = Modifier.testTag("add")) { Text(tr("Add pictures")) }
-            Button(onClick = {
-                val list = files.toList()
-                val p = paper
-                worker.run({ picturesToPdf(list.map { it.read() }, p) }, tr("Making the PDF…")) { bytes ->
-                    host.save(list.first().name.substringBeforeLast('.') + ".pdf", bytes) { saved = it }
-                }
-            }, enabled = files.isNotEmpty() && saved == null, modifier = Modifier.testTag("make")) { Text(if (saved != null) tr("Saved") else tr("Save as PDF")) }
+            Button(onClick = { make() }, enabled = files.isNotEmpty() && saved == null, modifier = Modifier.testTag("make")) { Text(if (saved != null) tr("Saved") else tr("Save as PDF")) }
         }
         SavedRow(host, saved)
     }
@@ -251,6 +254,7 @@ fun ShrinkScreen(host: Host, worker: Worker, back: () -> Unit) {
         }
         SavedRow(host, saved, sizes)
     }
+    SaveKey(file != null && saved == null && !worker.busy) { shrinkIt() }
 }
 
 /** One page on the page editor: which page of the file and its extra turn. */
@@ -315,12 +319,14 @@ fun PagesScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
             }
         }
         Row(Modifier.padding(16.dp)) {
-            Button(onClick = {
+            val saveAll = {
                 val picks = cards.map { PagePick(0u, it.page.toUInt(), it.turn.toLong()) }
                 worker.run({ arrange(listOf(PdfInput(doc.bytes, doc.password)), picks) }, tr("Making the PDF…")) { bytes ->
                     host.save(nameWith(doc.name, tr("edited")), bytes) { saved = it }
                 }
-            }, modifier = Modifier.testTag("make")) { Text(tr("Save as PDF")) }
+            }
+            Button(onClick = saveAll, modifier = Modifier.testTag("make")) { Text(tr("Save as PDF")) }
+            SaveKey(!worker.busy, saveAll)
         }
         val order = cards.toList()
         val one = order.indexOfFirst { it.id == chosen.singleOrNull() }
@@ -375,3 +381,11 @@ private fun Thumb(doc: OpenDoc, host: Host, page: Int, turn: Int) {
 /** True when [bytes] is a PDF that [password] doesn't open (none given, or a wrong one). */
 internal fun lockedWith(bytes: ByteArray, password: String?): Boolean =
     runCatching { openPdf(bytes, password).close() }.exceptionOrNull() is PpException.Password
+
+/** Ctrl+S on the desktop runs the screen's Save while it can (APP-RULES 291). */
+@Composable
+internal fun SaveKey(enabled: Boolean, save: () -> Unit) {
+    val now by androidx.compose.runtime.rememberUpdatedState(enabled)
+    val run by androidx.compose.runtime.rememberUpdatedState(save)
+    LaunchedEffect(Unit) { Keys.commands.collect { if (it == KeyCommand.Save && now) run() } }
+}
