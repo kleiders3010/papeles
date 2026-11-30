@@ -317,9 +317,8 @@ class MainActivity : ComponentActivity(), Host {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 com.jurisgames.papeles.ui.SystemBack.current?.let { it(); return }
-                isEnabled = false
-                onBackPressedDispatcher.onBackPressed()
-                isEnabled = true
+                // APP-RULES 284 (Cambia U-C3 sweep): never finish the activity (Android 9-11 dropped work in progress)
+                moveTaskToBack(true)
             }
         })
     }
