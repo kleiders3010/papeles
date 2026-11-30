@@ -211,4 +211,8 @@ val ES: Map<String, String> = mapOf(
     "Something else" to "Otra cosa",
     "App version, system and whether the PDF reader started. Never your files or their names." to
         "Versión de la app, sistema y si el lector de PDF arrancó. Nunca tus archivos ni sus nombres.",
+    "Saved" to "Guardado",
+    "Move {name} up" to "Subir {name}",
+    "Move {name} down" to "Bajar {name}",
+    "Remove {name}" to "Quitar {name}",
 )

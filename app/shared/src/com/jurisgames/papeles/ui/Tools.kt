@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -104,14 +105,16 @@ internal fun SavedRow(host: Host, saved: Picked?, extra: String = "") {
 
 /** A list of chosen files with move up / move down / remove on each row. */
 @Composable
-private fun FileList(files: MutableList<Picked>, modifier: Modifier) {
+private fun FileList(files: MutableList<Picked>, modifier: Modifier, thumbsFrom: Host? = null) {
     LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 16.dp)) {
         itemsIndexed(files, key = { i, f -> f.key + "#" + i }) { i, f ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).testTag("file-$i"), verticalAlignment = Alignment.CenterVertically) {
+                // APP-RULES 290 (Cambia U-C1 sweep): a picture's row shows it, so the order can be checked by eye
+                thumbsFrom?.let { h -> PictureThumb(h, f) }
                 Text("${i + 1}. ${f.name}", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton(onClick = { files.add(i - 1, files.removeAt(i)) }, enabled = i > 0, modifier = Modifier.testTag("up-$i")) { Icon(Ic.Up, tr("Move up")) }
-                IconButton(onClick = { files.add(i + 1, files.removeAt(i)) }, enabled = i < files.size - 1, modifier = Modifier.testTag("down-$i")) { Icon(Ic.Down, tr("Move down")) }
-                IconButton(onClick = { files.removeAt(i) }, modifier = Modifier.testTag("remove-$i")) { Icon(Ic.Close, tr("Remove")) }
+                IconButton(onClick = { files.add(i - 1, files.removeAt(i)) }, enabled = i > 0, modifier = Modifier.testTag("up-$i")) { Icon(Ic.Up, tr("Move {name} up", "name" to f.name)) }
+                IconButton(onClick = { files.add(i + 1, files.removeAt(i)) }, enabled = i < files.size - 1, modifier = Modifier.testTag("down-$i")) { Icon(Ic.Down, tr("Move {name} down", "name" to f.name)) }
+                IconButton(onClick = { files.removeAt(i) }, modifier = Modifier.testTag("remove-$i")) { Icon(Ic.Close, tr("Remove {name}", "name" to f.name)) }
             }
             HorizontalDivider()
         }
@@ -139,6 +142,7 @@ fun JoinScreen(host: Host, worker: Worker, back: () -> Unit) {
     val files = rememberPickedList(host)
     LaunchedEffect(Incoming.pdfs.size) { files.addAll(Incoming.take(Incoming.pdfs)) }
     var saved by remember { mutableStateOf<Picked?>(null) }
+    LaunchedEffect(files.toList()) { saved = null } // APP-RULES 289: a changed list can be saved again
     val passwords = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     var asking by remember { mutableStateOf<Picked?>(null) }
     fun make() {
@@ -165,7 +169,8 @@ fun JoinScreen(host: Host, worker: Worker, back: () -> Unit) {
         FileList(files, Modifier.weight(1f, fill = false))
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { host.pickPdfs(true) { files.addAll(it); saved = null } }, modifier = Modifier.testTag("add")) { Text(tr("Add PDFs")) }
-            Button(onClick = { make() }, enabled = files.size >= 2, modifier = Modifier.testTag("make")) { Text(tr("Save as PDF")) }
+            // APP-RULES 289: once saved the button says so and waits for a change (no duplicate copies)
+            Button(onClick = { make() }, enabled = files.size >= 2 && saved == null, modifier = Modifier.testTag("make")) { Text(if (saved != null) tr("Saved") else tr("Save as PDF")) }
         }
         SavedRow(host, saved)
     }
@@ -178,10 +183,11 @@ fun PicturesScreen(host: Host, worker: Worker, back: () -> Unit, start: List<Pic
     LaunchedEffect(Incoming.pictures.size) { files.addAll(Incoming.take(Incoming.pictures)) }
     var paper by remember { mutableStateOf(Paper.A4) }
     var saved by remember { mutableStateOf<Picked?>(null) }
+    LaunchedEffect(files.toList(), paper) { saved = null } // APP-RULES 289: a changed list or paper can be saved again
     Column(Modifier.fillMaxSize()) {
         TopRow(tr("Pictures to PDF"), back)
         if (files.isEmpty()) Hint(tr("Choose the pictures, one per page."))
-        FileList(files, Modifier.weight(1f, fill = false))
+        FileList(files, Modifier.weight(1f, fill = false), thumbsFrom = host)
         Text(tr("Page size"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
         Choice(listOf(Triple(Paper.A4, tr("A4"), ""), Triple(Paper.LETTER, tr("Letter"), ""), Triple(Paper.FIT, tr("Same as the picture"), "")), paper, "paper") { paper = it }
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -192,7 +198,7 @@ fun PicturesScreen(host: Host, worker: Worker, back: () -> Unit, start: List<Pic
                 worker.run({ picturesToPdf(list.map { it.read() }, p) }, tr("Making the PDF…")) { bytes ->
                     host.save(list.first().name.substringBeforeLast('.') + ".pdf", bytes) { saved = it }
                 }
-            }, enabled = files.isNotEmpty(), modifier = Modifier.testTag("make")) { Text(tr("Save as PDF")) }
+            }, enabled = files.isNotEmpty() && saved == null, modifier = Modifier.testTag("make")) { Text(if (saved != null) tr("Saved") else tr("Save as PDF")) }
         }
         SavedRow(host, saved)
     }
@@ -209,6 +215,7 @@ fun ShrinkScreen(host: Host, worker: Worker, back: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     var level by remember { mutableStateOf(ShrinkLevel.MEDIUM) }
     var saved by remember { mutableStateOf<Picked?>(null) }
+    LaunchedEffect(file, level) { saved = null } // APP-RULES 289: another file or level can be saved again
     var sizes by remember { mutableStateOf("") }
     fun shrinkIt() {
                 val src = file ?: return
@@ -240,7 +247,7 @@ fun ShrinkScreen(host: Host, worker: Worker, back: () -> Unit) {
         ), level, "level") { level = it }
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { host.pickPdfs(false) { it.firstOrNull()?.let { p -> file = p; password = null; saved = null } } }, modifier = Modifier.testTag("add")) { Text(tr("Choose a PDF")) }
-            Button(onClick = { shrinkIt() }, enabled = f != null, modifier = Modifier.testTag("make")) { Text(tr("Save as PDF")) }
+            Button(onClick = { shrinkIt() }, enabled = f != null && saved == null, modifier = Modifier.testTag("make")) { Text(if (saved != null) tr("Saved") else tr("Save as PDF")) }
         }
         SavedRow(host, saved, sizes)
     }
@@ -341,6 +348,18 @@ fun PagesScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
             }, enabled = one in 0 until order.size - 1, modifier = Modifier.testTag("splitAfter")) { Text(tr("Split after this page")) }
         }
         SavedRow(host, saved)
+    }
+}
+
+/** A picture's small preview on its row (APP-RULES 290), read off the main thread; a grey box until it is ready. */
+@Composable
+private fun PictureThumb(host: Host, f: Picked) {
+    var img by remember(f.key) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(f.key) {
+        img = withContext(Dispatchers.IO) { runCatching { host.image(com.jurisgames.papeles.core.photoPreview(f.read(), 96u)) }.getOrNull() }
+    }
+    Box(Modifier.padding(end = 8.dp).size(48.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant).testTag("thumb"), contentAlignment = Alignment.Center) {
+        img?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
     }
 }
 

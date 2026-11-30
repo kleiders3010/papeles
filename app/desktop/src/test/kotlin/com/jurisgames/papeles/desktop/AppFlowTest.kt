@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -628,6 +629,25 @@ class AppFlowTest {
         setContent { AppTheme(DarkMode.Light) { PapelesApp(host, pictures = listOf(photo)) {} } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("file-0")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("1. photo.png").assertExists()
+    }
+
+    /** APP-RULES 289/290: rows show the picture and name it for TalkBack; after Save the button says "Saved" until the order changes. */
+    @Test
+    fun saved_waits_for_a_change_and_rows_show_the_pictures() = runComposeUiTest {
+        val host = FakeHost()
+        val a = host.file("a.png", png(300, 200))
+        val b = host.file("b.png", png(200, 300))
+        setContent { AppTheme(DarkMode.Light) { PapelesApp(host, pictures = listOf(a, b)) {} } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("file-1")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasTestTag("thumb")).assertCountEquals(2)
+        onNode(hasContentDescription("Move b.png up")).assertExists() // pinned: the row's name in the button's words
+        onNodeWithTag("make").assertIsEnabled().performClick()
+        waitUntil(timeoutMillis = 10_000) { host.saved.isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("make") and hasText("Saved")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("make").assertIsNotEnabled()
+        onNodeWithTag("down-0").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("make") and hasText("Save as PDF")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("make").assertIsEnabled()
     }
 
     /** U-P19 guard: a locked PDF in Join asks for its password, then joins (it only said "locked with a password") */
