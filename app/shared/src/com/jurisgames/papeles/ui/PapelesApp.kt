@@ -229,6 +229,8 @@ fun PapelesApp(host: Host, incoming: Picked? = null, onIncomingDone: () -> Unit 
             restore.startsWith("doc\n") -> restore.split("\n", limit = 3).takeIf { it.size == 3 }?.let { (_, name, key) -> host.reopen(name, key)?.let { open(it) } }
         }
     }
+    // APP-RULES 285: a PDF chosen with "Open a PDF" while Android closed the app opens once Home is back
+    LaunchedEffect(Incoming.pdfs.size, screen) { if (screen == Screen.Home) Incoming.take(Incoming.pdfs).firstOrNull()?.let { open(it) } }
     LaunchedEffect(screen) {
         savedScreen = when (val s = screen) {
             Screen.Home -> ""

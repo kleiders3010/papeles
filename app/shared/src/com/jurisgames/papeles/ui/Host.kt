@@ -54,3 +54,30 @@ interface Host {
 
     fun image(p: Picture): ImageBitmap
 }
+
+/**
+ * APP-RULES 285 (Cambia U-C8 sweep): files a picker returned while nobody was waiting (Android recreated the activity
+ * while the picker was open, so the callback kept in the old activity is gone). The screen that comes back takes them.
+ */
+object Incoming {
+    val pdfs = androidx.compose.runtime.mutableStateListOf<Picked>()
+    val pictures = androidx.compose.runtime.mutableStateListOf<Picked>()
+
+    fun take(list: MutableList<Picked>): List<Picked> = list.toList().also { list.clear() }
+}
+
+/**
+ * The files a screen has picked, kept in the saved state as name + key (APP-RULES 285): Android closing the app while
+ * a picker is open brings the screen back with its list, each file reopened by its key when it can still be read.
+ */
+@androidx.compose.runtime.Composable
+fun rememberPickedList(host: Host): MutableList<Picked> {
+    val keys = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    val files = androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateListOf<Picked>().apply {
+            for (line in keys.value.split("\n\n").filter { it.isNotBlank() }) line.split("\n", limit = 2).takeIf { it.size == 2 }?.let { (n, k) -> host.reopen(n, k)?.let(::add) }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(files.toList()) { keys.value = files.joinToString("\n\n") { it.name + "\n" + it.key } }
+    return files
+}

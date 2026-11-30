@@ -1034,4 +1034,16 @@ class AppFlowTest {
         val missing = used.filter { it !in com.jurisgames.papeles.ui.ES }
         assertTrue(missing.isEmpty(), "no Spanish for: $missing")
     }
+
+    /** APP-RULES 285: PDFs a picker returned while Android recreated the app reach the Join screen it brings back. */
+    @Test
+    fun files_picked_while_the_app_was_recreated_reach_the_screen() = runComposeUiTest {
+        val host = FakeHost()
+        setContent { AppTheme(DarkMode.Light) { PapelesApp(host) {} } }
+        onNodeWithTag("join").performClick()
+        com.jurisgames.papeles.ui.Incoming.pdfs += listOf(host.file("late.pdf", textPdf("late")), host.file("late2.pdf", textPdf("late 2")))
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("1. late.pdf")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("2. late2.pdf").assertExists()
+        assertTrue(com.jurisgames.papeles.ui.Incoming.pdfs.isEmpty(), "the inbox is emptied by the screen that took them")
+    }
 }

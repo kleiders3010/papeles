@@ -110,6 +110,8 @@ fun ScanScreen(host: Host, worker: Worker, back: () -> Unit) {
 
     // a photo the camera brought back after Android closed the app (MainActivity keeps it; PapelesApp reopens Scan)
     LaunchedEffect(Unit) { add(host.waitingPhotos()) }
+    // photos chosen while Android closed the app (APP-RULES 285)
+    LaunchedEffect(Incoming.pictures.size) { Incoming.take(Incoming.pictures).takeIf { it.isNotEmpty() }?.let(::add) }
 
     fun save() {
         removed = null

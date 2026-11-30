@@ -58,13 +58,13 @@ class MainActivity : ComponentActivity(), Host {
     private var incomingPictures by mutableStateOf<List<Picked>>(emptyList())
 
     private val pickOne = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        deliver(onPdfs, listOfNotNull(uri)); onPdfs = null
+        deliver(onPdfs, listOfNotNull(uri), com.jurisgames.papeles.ui.Incoming.pdfs); onPdfs = null
     }
     private val pickMany = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        deliver(onPdfs, uris); onPdfs = null
+        deliver(onPdfs, uris, com.jurisgames.papeles.ui.Incoming.pdfs); onPdfs = null
     }
     private val pickPics = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        deliver(onPictures, uris); onPictures = null
+        deliver(onPictures, uris, com.jurisgames.papeles.ui.Incoming.pictures); onPictures = null
     }
     // the scanner's camera: the system camera app writes the photo to a file of ours, read once and deleted
     private var onPhoto: ((List<Picked>) -> Unit)? = null
@@ -105,10 +105,12 @@ class MainActivity : ComponentActivity(), Host {
         else android.widget.Toast.makeText(this, if (got != null) tr("Saved: {name}", "name" to got.name) else tr("Nothing was saved. Try again."), android.widget.Toast.LENGTH_LONG).show()
     }
 
-    private fun deliver(to: ((List<Picked>) -> Unit)?, uris: List<Uri>) {
+    private fun deliver(to: ((List<Picked>) -> Unit)?, uris: List<Uri>, inbox: MutableList<Picked>) {
         prune()
         for (u in uris) runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        to?.invoke(uris.map(::picked))
+        val got = uris.map(::picked)
+        // APP-RULES 285: nobody waiting = Android recreated the activity while the picker was open; the screen it brings back takes them
+        if (to != null) to(got) else inbox.addAll(got)
     }
 
     /**

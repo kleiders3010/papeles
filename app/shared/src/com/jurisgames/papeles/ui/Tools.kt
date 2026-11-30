@@ -136,7 +136,8 @@ internal fun <T> Choice(options: List<Triple<T, String, String>>, chosen: T, tag
 
 @Composable
 fun JoinScreen(host: Host, worker: Worker, back: () -> Unit) {
-    val files = remember { mutableStateListOf<Picked>() }
+    val files = rememberPickedList(host)
+    LaunchedEffect(Incoming.pdfs.size) { files.addAll(Incoming.take(Incoming.pdfs)) }
     var saved by remember { mutableStateOf<Picked?>(null) }
     val passwords = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     var asking by remember { mutableStateOf<Picked?>(null) }
@@ -172,7 +173,9 @@ fun JoinScreen(host: Host, worker: Worker, back: () -> Unit) {
 
 @Composable
 fun PicturesScreen(host: Host, worker: Worker, back: () -> Unit, start: List<Picked> = emptyList()) {
-    val files = remember(start) { mutableStateListOf<Picked>().apply { addAll(start) } }
+    val files = rememberPickedList(host)
+    LaunchedEffect(start) { files.addAll(start.filter { s -> files.none { it.key == s.key } }) }
+    LaunchedEffect(Incoming.pictures.size) { files.addAll(Incoming.take(Incoming.pictures)) }
     var paper by remember { mutableStateOf(Paper.A4) }
     var saved by remember { mutableStateOf<Picked?>(null) }
     Column(Modifier.fillMaxSize()) {
@@ -197,8 +200,12 @@ fun PicturesScreen(host: Host, worker: Worker, back: () -> Unit, start: List<Pic
 
 @Composable
 fun ShrinkScreen(host: Host, worker: Worker, back: () -> Unit) {
-    var file by remember { mutableStateOf<Picked?>(null) }
+    // the chosen file is kept in the saved state (APP-RULES 285)
+    val chosen = rememberPickedList(host)
+    var file by remember { mutableStateOf(chosen.firstOrNull()) }
+    LaunchedEffect(file) { chosen.clear(); file?.let(chosen::add) }
     var password by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Incoming.pdfs.size) { Incoming.take(Incoming.pdfs).firstOrNull()?.let { file = it; password = null } }
     var asking by remember { mutableStateOf(false) }
     var level by remember { mutableStateOf(ShrinkLevel.MEDIUM) }
     var saved by remember { mutableStateOf<Picked?>(null) }
