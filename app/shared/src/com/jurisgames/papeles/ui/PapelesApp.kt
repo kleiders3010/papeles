@@ -83,6 +83,12 @@ sealed class Screen {
     data object Shrink : Screen()
 }
 
+/** A PDF that opened but has no pages (nothing to read, sign or edit). */
+class NoPagesException : Exception("no pages")
+
+/** A picture the engine can't read (a WebP or HEIC shared in, a broken file), by its name (APP-RULES 207). */
+class BadPictureException(val name: String) : Exception("unreadable picture")
+
 /** Runs PDF work off the main thread; `busy` shows while it runs, errors become one plain sentence. */
 class Worker(private val scope: CoroutineScope, private val snack: SnackbarHostState) {
     var busy by mutableStateOf(false)
@@ -164,7 +170,9 @@ fun PapelesApp(host: Host, incoming: Picked? = null, onIncomingDone: () -> Unit 
         val tool = into
         worker.run({
             val bytes = p.read()
-            runCatching { openPdf(bytes, password) }.map { OpenDoc(p.name, p.key, bytes, password, it) }.map { doc ->
+            runCatching { openPdf(bytes, password) }.map { OpenDoc(p.name, p.key, bytes, password, it) }.mapCatching { doc ->
+                // a PDF with no pages opened to an empty reader reading "Page 1 of 0": said instead, kept off Recent
+                if (doc.pages == 0) { doc.file.close(); throw NoPagesException() }
                 // "Fill in a form" on a paper with no fields to fill: typing on it (Mark's text) instead
                 doc to (tool == "fill" && runCatching { fillable(formFields(PdfInput(bytes, password))) }.getOrDefault(false))
             }

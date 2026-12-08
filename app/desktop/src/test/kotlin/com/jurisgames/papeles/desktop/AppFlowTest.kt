@@ -360,6 +360,19 @@ class AppFlowTest {
         onNodeWithTag("noRecent").assertExists()
     }
 
+    /** A PDF with no pages says so (it opened an empty reader reading "Page 1 of 0"), stays on Home and off Recent. */
+    @Test
+    fun a_pdf_with_no_pages_says_so() = runComposeUiTest {
+        val host = FakeHost()
+        setContent { AppTheme(DarkMode.Light) { PapelesApp(host) {} } }
+        val empty = rawPdf(listOf("<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>"))
+        host.pdfs += listOf(host.file("empty.pdf", empty))
+        onNodeWithTag("open").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("This PDF has no pages.")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("pages").assertDoesNotExist()
+        onNodeWithTag("noRecent").assertExists()
+    }
+
     @Test
     fun join_two_pdfs_in_the_chosen_order() = runComposeUiTest {
         val host = FakeHost()
@@ -406,6 +419,29 @@ class AppFlowTest {
         waitUntil(timeoutMillis = 10_000) { host.saved.isNotEmpty() }
         assertEquals("one.pdf", host.saved.single().first) // pinned: named after the first picture
         assertEquals(2, pages(host.saved.single().second)) // pinned: two pictures
+    }
+
+    /** APP-RULES 207: a picture the app can't read (a WebP shared in) is named; it was "This file isn't a PDF, or it is damaged." */
+    @Test
+    fun an_unreadable_picture_is_named() = runComposeUiTest {
+        val host = FakeHost()
+        setContent { AppTheme(DarkMode.Light) { PapelesApp(host) {} } }
+        val webp = "RIFF$\u0000\u0000\u0000WEBPVP8 ".toByteArray(Charsets.ISO_8859_1) + ByteArray(40)
+        onNodeWithTag("pictures").performClick()
+        host.pictures += listOf(host.file("one.png", png(300, 200)), host.file("sticker.webp", webp))
+        onNodeWithTag("add").performClick()
+        onNodeWithTag("make").performClick()
+        val named = runCatching { waitUntil(timeoutMillis = 30_000) { onAllNodes(hasText("Couldn't read the picture “sticker.webp”", substring = true)).fetchSemanticsNodes().isNotEmpty() } }
+        assertTrue(named.isSuccess, "not named; last error: ${com.jurisgames.papeles.ui.Worker.lastError}; saved: ${host.saved.map { it.first }}\n${onRoot().printToString()}")
+        onAllNodes(hasText("isn't a PDF", substring = true)).assertCountEquals(0)
+        assertTrue(host.saved.isEmpty())
+        // Scan names it the same way
+        onNodeWithTag("back").performClick()
+        onNodeWithTag("scan").performClick()
+        host.pictures += listOf(host.file("broken.jpg", ByteArray(64) { 7 }))
+        onNodeWithTag("takePhoto").performClick()
+        waitUntil(timeoutMillis = 30_000) { onAllNodes(hasText("Couldn't read the picture “broken.jpg”", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("isn't a PDF", substring = true)).assertCountEquals(0)
     }
 
     @Test

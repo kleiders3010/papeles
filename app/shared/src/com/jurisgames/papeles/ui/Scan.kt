@@ -97,7 +97,8 @@ fun ScanScreen(host: Host, worker: Worker, back: () -> Unit) {
         worker.run({
             picked.map { p ->
                 val bytes = p.read()
-                val c = photoCorners(bytes)
+                // a photo the engine can't read is named (APP-RULES 207), not "This file isn't a PDF"
+                val c = try { photoCorners(bytes) } catch (e: com.jurisgames.papeles.core.PpException.Damaged) { throw BadPictureException(p.name) }
                 ScanItem(bytes, c[0], c[1], (0 until 4).map { Offset(c[2 + 2 * it], c[3 + 2 * it]) }, host.image(photoPreview(bytes, PREVIEW_SIDE)))
             }
         }) { made ->

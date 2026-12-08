@@ -31,6 +31,9 @@ fun userError(e: Throwable?): String = when (e) {
     is com.jurisgames.papeles.core.PpException.Damaged -> tr("This file isn't a PDF, or it is damaged.")
     is com.jurisgames.papeles.core.PpException.Empty -> tr("Nothing to make: add at least one page.")
     is com.jurisgames.papeles.core.PpException.NoEngine -> tr("The PDF reader didn't start. Reinstalling the app should fix it.")
+    is NoPagesException -> tr("This PDF has no pages.")
+    // a picture that can't be read was reported as "isn't a PDF", with no name (APP-RULES 207/288)
+    is BadPictureException -> tr("Couldn't read the picture “{name}”. Papeles reads JPEG and PNG pictures: save it as one of those, then add it again.", "name" to e.name)
     is OutOfMemoryError -> tr("This device ran out of memory for that. Try a smaller file.")
     else -> tr("Something went wrong. Try again.")
 }
@@ -43,7 +46,9 @@ fun sizeLabel(bytes: Long): String = when {
 
 val ES: Map<String, String> = mapOf(
     "Papeles" to "Papeles",
-    "Open a PDF" to "Abrir un PDF",
+    "Open a PDF" to "Abrir un PDF", "This PDF has no pages." to "Este PDF no tiene páginas.",
+    "Couldn't read the picture “{name}”. Papeles reads JPEG and PNG pictures: save it as one of those, then add it again." to
+        "No se pudo leer la imagen “{name}”. Papeles lee imágenes JPEG y PNG: guardala en uno de esos formatos y agregala de nuevo.",
     "Join PDFs" to "Unir PDFs", "joined" to "unido", "smaller" to "más chico", "edited" to "editado", "Scan {date}" to "Escaneo {date}",
     "Pictures to PDF" to "Fotos a PDF",
     "Scan" to "Escanear", "Take a photo" to "Sacar una foto", "Choose photos" to "Elegir fotos",

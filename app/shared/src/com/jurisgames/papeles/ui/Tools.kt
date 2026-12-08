@@ -188,7 +188,7 @@ fun PicturesScreen(host: Host, worker: Worker, back: () -> Unit, start: List<Pic
     fun make() {
         val list = files.toList()
         val p = paper
-        worker.run({ picturesToPdf(list.map { it.read() }, p) }, tr("Making the PDF…")) { bytes ->
+        worker.run({ picturesToPdfNamed(list, p) }, tr("Making the PDF…")) { bytes ->
             host.save(list.first().name.substringBeforeLast('.') + ".pdf", bytes) { saved = it }
         }
     }
@@ -379,6 +379,18 @@ private fun Thumb(doc: OpenDoc, host: Host, page: Int, turn: Int) {
         img = withContext(Dispatchers.IO) { runCatching { host.image(doc.file.render(page.toUInt(), 240)) }.getOrNull() }
     }
     img?.let { Image(it, null, Modifier.rotate(turn.toFloat()).background(Color.White)) }
+}
+
+/**
+ * Pictures into one PDF. A picture the engine can't read (a WebP or HEIC shared from another app, a broken file)
+ * stops the job by its name (APP-RULES 207), never as "This file isn't a PDF"; the culprit is looked for only then.
+ */
+internal fun picturesToPdfNamed(list: List<Picked>, paper: Paper): ByteArray {
+    val bytes = list.map { it.read() }
+    return try { picturesToPdf(bytes, paper) } catch (e: PpException.Damaged) {
+        val bad = list.indices.firstOrNull { runCatching { com.jurisgames.papeles.core.photoPreview(bytes[it], 64u) }.exceptionOrNull() is PpException.Damaged }
+        throw if (bad != null) BadPictureException(list[bad].name) else e
+    }
 }
 
 /** True when [bytes] is a PDF that [password] doesn't open (none given, or a wrong one). */
