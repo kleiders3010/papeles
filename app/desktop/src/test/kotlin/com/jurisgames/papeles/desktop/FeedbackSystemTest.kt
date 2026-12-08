@@ -14,4 +14,14 @@ class FeedbackSystemTest {
         val sent = Feedback.json("bug", "words", "", "1", "diagnostics line")
         assertFalse(v.isNotBlank() && sent.contains(v), "the report carries os.version ($v): $sent")
     }
+
+    /** APP-RULES 148: an open feedback dialog and what is written in it come back after Android recreates the app. */
+    @Test fun feedbackBeingWrittenSurvivesARestart() {
+        val ui = java.io.File("../shared/src/com/jurisgames/papeles/ui")
+        val dialog = ui.resolve("FeedbackDialog.kt").readText()
+        for (v in listOf("kind", "message", "email", "include"))
+            kotlin.test.assertTrue(Regex("""var $v by (androidx\.compose\.runtime\.saveable\.)?rememberSaveable""").containsMatchIn(dialog), "feedback $v is lost on a restart")
+        kotlin.test.assertTrue(Regex("""var feedback by (androidx\.compose\.runtime\.saveable\.)?rememberSaveable""").containsMatchIn(ui.resolve("PapelesApp.kt").readText()),
+            "the feedback dialog doesn't reopen after a restart")
+    }
 }

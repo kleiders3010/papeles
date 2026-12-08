@@ -335,7 +335,7 @@ private fun Home(host: Host, recent: List<RecentFile>, worker: Worker, onTheme: 
                  open: (Picked) -> Unit, reopen: (RecentFile) -> Unit, forget: (RecentFile) -> Unit, go: (Screen) -> Unit,
                  openInto: (String) -> Unit = {}) {
     var settings by remember { mutableStateOf(false) }
-    var feedback by remember { mutableStateOf(false) }
+    var feedback by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) } // reopens with what was typed (APP-RULES 148)
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopRow(tr("Papeles"), null) {

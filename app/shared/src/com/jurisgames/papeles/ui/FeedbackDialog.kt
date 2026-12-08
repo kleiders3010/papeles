@@ -106,10 +106,10 @@ object Feedback {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun FeedbackDialog(onSent: () -> Unit, onClose: () -> Unit) {
-    var kind by remember { mutableStateOf("bug") }
+    var kind by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("bug") }
     var message by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var email by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var include by remember { mutableStateOf(true) }
+    var include by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     var preview by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
