@@ -664,6 +664,81 @@ class AppFlowTest {
         onNodeWithTag("make").assertIsEnabled()
     }
 
+    /**
+     * APP-RULES 289 on the file tools (the 2026-11-30 sweep covered Join, Pictures and Make smaller only): after a save
+     * Fill, Sign and Edit pages say "Saved" and make no second copy until something changes; Ctrl+S works in Sign too.
+     */
+    @Test
+    fun file_tools_say_saved_until_something_changes() = runComposeUiTest {
+        val host = FakeHost()
+        setContent { AppTheme(DarkMode.Light) { PapelesApp(host) {} } }
+        fun savedShows() = waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("make") and hasText("Saved")).fetchSemanticsNodes().isNotEmpty() }
+        // Fill
+        host.pdfs += listOf(host.file("form.pdf", formPdf()))
+        onNodeWithTag("homeFill").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("input-name")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("input-name").performTextClearance()
+        onNodeWithTag("input-name").performTextInput("Ana")
+        onNodeWithTag("make").performClick()
+        waitUntil(timeoutMillis = 10_000) { host.saved.size == 1 }
+        savedShows()
+        onNodeWithTag("make").assertIsNotEnabled()
+        onNodeWithTag("input-name").performTextInput(" B")
+        onNodeWithTag("make").assertIsEnabled()
+        onNodeWithTag("back").performClick()
+        onNodeWithTag("leaveAnyway").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tools")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("back").performClick()
+        // Sign, saved with Ctrl+S
+        host.pdfs += listOf(host.file("letter.pdf", textPdf("Dear sir")))
+        onNodeWithTag("homeSign").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("pad")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("pad").performTouchInput {
+            down(Offset(width * 0.1f, height * 0.7f)); moveTo(Offset(width * 0.5f, height * 0.2f)); moveTo(Offset(width * 0.9f, height * 0.6f)); up()
+        }
+        onNodeWithTag("useSignature").performClick()
+        onNodeWithTag("signPage-1").performTouchInput { click(Offset(width * 0.5f, height * 0.2f)) }
+        runOnIdle { com.jurisgames.papeles.ui.Keys.commands.tryEmit(com.jurisgames.papeles.ui.KeyCommand.Save) }
+        waitUntil(timeoutMillis = 10_000) { host.saved.size == 2 }
+        savedShows()
+        onNodeWithTag("make").assertIsNotEnabled()
+        runOnIdle { com.jurisgames.papeles.ui.Keys.commands.tryEmit(com.jurisgames.papeles.ui.KeyCommand.Save) }
+        waitForIdle()
+        assertEquals(2, host.saved.size, "a second Ctrl+S on a saved signed copy makes no copy")
+        onNodeWithTag("signPage-1").performTouchInput { click(Offset(width * 0.5f, height * 0.1f)) }
+        onNodeWithTag("make").assertIsEnabled()
+        onNodeWithTag("back").performClick()
+        onNodeWithTag("leaveAnyway").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tools")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("back").performClick()
+        // Edit pages: a save of chosen pages leaves the whole-PDF Save as it was
+        host.pdfs += listOf(host.file("three.pdf", textPdf("page one", "page two", "page three")))
+        onNodeWithTag("homePages").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("card-2")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("card-2").performClick()
+        onNodeWithTag("turnRight").performClick()
+        onNodeWithTag("make").performClick()
+        waitUntil(timeoutMillis = 10_000) { host.saved.size == 3 }
+        savedShows()
+        onNodeWithTag("make").assertIsNotEnabled()
+        onNodeWithTag("keepChosen").assertIsEnabled()
+        onNodeWithTag("turnRight").performClick()
+        onNodeWithTag("make").assertIsEnabled()
+    }
+
+    /** APP-RULES 289 guard over every screen: each "make" (save) button has its "Saved" state, so none saves twice. */
+    @Test
+    fun every_save_button_has_a_saved_state() {
+        val missing = File("../shared/src").walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+            f.readLines().withIndex().filter { (_, l) -> l.contains("testTag(\"make\")") }.map { (i, l) -> Triple(f.name, i + 1, l) }
+        }.filter { (f, i, l) ->
+            // the button's label is on its own line or the next one
+            val next = File("../shared/src").walkTopDown().first { it.name == f }.readLines().getOrNull(i) ?: ""
+            !(l + next).contains("tr(\"Saved\")") || !(l.contains("saved == null") || l.contains("!savedAll"))
+        }.map { (f, i, _) -> "$f:$i" }.toList()
+        assertTrue(missing.isEmpty(), "save buttons without a Saved state (APP-RULES 289): $missing")
+    }
+
     /** U-P19 guard: a locked PDF in Join asks for its password, then joins (it only said "locked with a password") */
     @Test
     fun join_asks_for_a_locked_files_password() = runComposeUiTest {

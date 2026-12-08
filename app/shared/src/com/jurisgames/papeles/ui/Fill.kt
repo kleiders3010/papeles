@@ -97,6 +97,8 @@ fun FillScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
     fun changed(): Map<String, String> = groups.orEmpty().mapNotNull { g ->
         values[g.name]?.takeIf { it != g.first.value }?.let { g.name to it }
     }.toMap()
+    // APP-RULES 289: once saved the button says so and waits for a change (no duplicate copies)
+    LaunchedEffect(values.toMap()) { saved = null }
     fun save() {
         val c = changed()
         worker.run({ fillForm(input, c) }, tr("Filling in the form…")) { bytes ->
@@ -129,9 +131,9 @@ fun FillScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
         }
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             val n = changed().size
-            SaveKey(n > 0 && !worker.busy) { if (signed) warn = true else save() } // APP-RULES 291: Ctrl+S
-            Button(onClick = { if (signed) warn = true else save() }, enabled = n > 0 && !worker.busy, modifier = Modifier.testTag("make")) {
-                Text(tr("Save filled copy"))
+            SaveKey(n > 0 && saved == null && !worker.busy) { if (signed) warn = true else save() } // APP-RULES 291: Ctrl+S
+            Button(onClick = { if (signed) warn = true else save() }, enabled = n > 0 && saved == null && !worker.busy, modifier = Modifier.testTag("make")) {
+                Text(if (saved != null) tr("Saved") else tr("Save filled copy"))
             }
             Text(if (n == 0) tr("Nothing changed yet") else plural(n, "1 changed", "{n} changed"), Modifier.padding(start = 12.dp).testTag("changedCount"))
             TextButton(onClick = {

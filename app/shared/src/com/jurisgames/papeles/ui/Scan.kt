@@ -113,6 +113,12 @@ fun ScanScreen(host: Host, worker: Worker, back: () -> Unit) {
     // photos chosen while Android closed the app (APP-RULES 285)
     LaunchedEffect(Incoming.pictures.size) { Incoming.take(Incoming.pictures).takeIf { it.isNotEmpty() }?.let(::add) }
 
+    // APP-RULES 289: once saved the button says so and waits for a change (pages, order, corners, look or paper)
+    // (watched outside composition: a corner drag doesn't redraw the whole screen for it)
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { items.map { Triple(it, it.look, it.corners.toList()) } to paper }
+            .collect { saved = null }
+    }
     fun save() {
         removed = null
         val list = items.map { Triple(it.photo, it.corners.map { c -> PhotoPoint(c.x, c.y) }, it.look) }
@@ -201,7 +207,8 @@ fun ScanScreen(host: Host, worker: Worker, back: () -> Unit) {
             }
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Button(onClick = { save() }, enabled = items.isNotEmpty() && !worker.busy, modifier = Modifier.testTag("make")) { Text(tr("Save as PDF")) }
+            SaveKey(items.isNotEmpty() && saved == null && !worker.busy) { save() } // APP-RULES 291: Ctrl+S
+            Button(onClick = { save() }, enabled = items.isNotEmpty() && saved == null && !worker.busy, modifier = Modifier.testTag("make")) { Text(if (saved != null) tr("Saved") else tr("Save as PDF")) }
         }
         SavedRow(host, saved)
     }

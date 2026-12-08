@@ -269,6 +269,9 @@ fun PagesScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
     var saved by remember { mutableStateOf<Picked?>(null) }
     // the pages the last Delete took, with where each was, for Undo
     var deleted by remember(doc) { mutableStateOf<List<Pair<Int, Card>>>(emptyList()) }
+    // APP-RULES 289: the whole edited PDF was saved as it is now: Save says so and waits for a change
+    var savedAll by remember(doc) { mutableStateOf(false) }
+    LaunchedEffect(cards.toList()) { savedAll = false }
     fun turn(by: Int) {
         for (i in cards.indices) if (cards[i].id in chosen) cards[i] = cards[i].copy(turn = (cards[i].turn + by + 360) % 360)
         saved = null
@@ -322,11 +325,11 @@ fun PagesScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
             val saveAll = {
                 val picks = cards.map { PagePick(0u, it.page.toUInt(), it.turn.toLong()) }
                 worker.run({ arrange(listOf(PdfInput(doc.bytes, doc.password)), picks) }, tr("Making the PDF…")) { bytes ->
-                    host.save(nameWith(doc.name, tr("edited")), bytes) { saved = it }
+                    host.save(nameWith(doc.name, tr("edited")), bytes) { saved = it; savedAll = it != null }
                 }
             }
-            Button(onClick = saveAll, modifier = Modifier.testTag("make")) { Text(tr("Save as PDF")) }
-            SaveKey(!worker.busy, saveAll)
+            Button(onClick = saveAll, enabled = !savedAll, modifier = Modifier.testTag("make")) { Text(if (savedAll) tr("Saved") else tr("Save as PDF")) }
+            SaveKey(!savedAll && !worker.busy, saveAll)
         }
         val order = cards.toList()
         val one = order.indexOfFirst { it.id == chosen.singleOrNull() }

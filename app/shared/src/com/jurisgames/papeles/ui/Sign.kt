@@ -145,6 +145,8 @@ fun SignScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
         saved = null
     }
 
+    // APP-RULES 289: once saved the button says so and waits for a change (a new place, size or signature)
+    LaunchedEffect(placed.toList(), ink) { saved = null }
     fun save() {
         val i = ink ?: return
         val lines = i.map { l -> InkLine(l.map { InkPoint(it.x, it.y) }) }
@@ -186,8 +188,9 @@ fun SignScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
             }
         }
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { save() }, enabled = placed.isNotEmpty() && ink != null && !worker.busy, modifier = Modifier.testTag("make")) {
-                Text(tr("Save signed copy"))
+            SaveKey(placed.isNotEmpty() && ink != null && saved == null && !worker.busy) { save() } // APP-RULES 291: Ctrl+S
+            Button(onClick = { save() }, enabled = placed.isNotEmpty() && ink != null && saved == null && !worker.busy, modifier = Modifier.testTag("make")) {
+                Text(if (saved != null) tr("Saved") else tr("Save signed copy"))
             }
         }
         Text(tr("This is a picture of your signature, as on paper; it is not a digital signature."),

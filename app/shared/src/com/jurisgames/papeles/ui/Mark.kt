@@ -181,6 +181,8 @@ fun MarkScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
         marks[i].page() == page && marks[i].bounds().inflate(6f).contains(Offset(x, y))
     }
 
+    // APP-RULES 289: once saved the button says so and waits for a change (no duplicate copies)
+    LaunchedEffect(marks.toList()) { saved = null }
     fun save() {
         val all = marks.toList()
         worker.run({ addMarks(PdfInput(doc.bytes, doc.password), all) }, tr("Adding the marks…")) { bytes ->
@@ -283,9 +285,9 @@ fun MarkScreen(doc: OpenDoc, host: Host, worker: Worker, back: () -> Unit) {
                 modifier = Modifier.testTag("markZoomIn")) { androidx.compose.material3.Icon(Ic.ZoomIn, tr("Zoom in")) }
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SaveKey(marks.isNotEmpty() && !worker.busy) { save() } // APP-RULES 291: Ctrl+S
-            Button(onClick = { save() }, enabled = marks.isNotEmpty() && !worker.busy, modifier = Modifier.testTag("make")) {
-                Text(tr("Save marked copy"))
+            SaveKey(marks.isNotEmpty() && saved == null && !worker.busy) { save() } // APP-RULES 291: Ctrl+S
+            Button(onClick = { save() }, enabled = marks.isNotEmpty() && saved == null && !worker.busy, modifier = Modifier.testTag("make")) {
+                Text(if (saved != null) tr("Saved") else tr("Save marked copy"))
             }
         }
         SavedRow(host, saved)
